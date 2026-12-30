@@ -121,7 +121,7 @@ The links between a BPMN diagram and entities are not in its XML, and saving rep
 - Past the rate limit of the API the command waits and goes on. After an outage it repeats reads, not writes.
 
 ```yaml
-- run: npx --yes @caplo-ai/cli@0.1.0 entities create --main --file entities.json --on-existing merge
+- run: npx --yes @caplo-ai/cli@0.1 entities create --main --file entities.json --on-existing merge
   env:
       CAPLO_AI_API_KEY: ${{ secrets.CAPLO_AI_API_KEY }}
 ```
@@ -144,9 +144,18 @@ npm run dev -- entities list
 
 ### Releasing
 
-`npm version <patch|minor|major>` and push the tag. The release workflow tests and publishes to npm through
-[trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token. The package on npm must
-name this repository and `release.yml` as its trusted publisher.
+```bash
+npm version <patch|minor|major>
+git push --follow-tags
+```
+
+The release workflow tests the tag and publishes it to npm through
+[trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token. An owner of the npm package
+sets that up once, right before a release: npm drops a new setup that has not published within 2 days.
+
+```bash
+npm trust github @caplo-ai/cli --file release.yml --repo CaploOrg/caplo-cli --env npm --allow-publish
+```
 
 ## License
 
