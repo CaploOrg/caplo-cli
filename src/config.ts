@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { CliError, UsageError } from './errors.ts';
+import { KeyError, UsageError } from './errors.ts';
 
 const DEFAULT_URL = 'https://app.caplo.ai';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -46,7 +46,7 @@ function readSavedLogin(): SavedLogin | null {
     } catch {
         // Falls through to the message below, which never quotes the file: it holds a key.
     }
-    throw new CliError(`${file} is damaged. Run \`caplo login\` to write it again.`);
+    throw new KeyError(`${file} is damaged. Run \`caplo login\` to write it again.`);
 }
 
 /** Saves the key where only this user can read it. */
@@ -96,7 +96,7 @@ export function loginUrl(): string {
 export function checkApiKey(value: string): string {
     const apiKey = value.trim();
     if (!/^caplo_sk_[\x21-\x7e]+$/.test(apiKey)) {
-        throw new UsageError('That is not a Caplo API key. A key starts with caplo_sk_.');
+        throw new KeyError('That is not a Caplo API key. A key starts with caplo_sk_.');
     }
     return apiKey;
 }
@@ -116,11 +116,11 @@ export function readCredentials(): Credentials {
     }
     if (saved) {
         // A saved key goes only to the address it was saved for.
-        throw new CliError(
+        throw new KeyError(
             `The saved API key is for ${saved.url}, not ${urlOverride}. Run \`caplo login\`, or set CAPLO_AI_API_KEY.`
         );
     }
-    throw new CliError(
+    throw new KeyError(
         [
             'No API key. Run `caplo login`, or set CAPLO_AI_API_KEY.',
             ...(process.env.CAPLO_API_KEY

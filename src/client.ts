@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { ApiError, CliError, rootMessage } from './errors.ts';
+import { ApiError, CliError, rootMessage, UNEXPECTED_RESPONSE } from './errors.ts';
 import { type Operation, type OperationId, operations } from './generated/operations.ts';
 import { version } from './version.ts';
 
@@ -183,7 +183,7 @@ async function apiError(response: Response): Promise<ApiError> {
         // Not JSON: a proxy or an outage page answered.
     }
     return new ApiError(response.status, {
-        code: 'unexpected_response',
+        code: UNEXPECTED_RESPONSE,
         message: response.statusText || 'The server answered without an error message.',
     });
 }

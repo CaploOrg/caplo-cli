@@ -239,6 +239,19 @@ describe('creating', () => {
         assert.match(result.stderr, /Closed\. \(draft_closed, HTTP 409\)/);
     });
 
+    test('a permission that is missing for a later call exits with 4', async t => {
+        const api = await mockApi(t, ({ body }) => ({ body: batchAnswer(body.entities) }), {
+            body: { error: { code: 'forbidden_error', message: 'Not allowed.' } },
+            status: 403,
+        });
+        const file = temporaryFile(t, 'entities.json', JSON.stringify(items(150, 5)));
+        const result = await caplo(['entities', 'create', '--main', '--file', file], {
+            env: { CAPLO_AI_URL: api.url },
+        });
+        assert.equal(result.code, 4);
+        assert.match(result.stderr, /Stopped after 100 of 150/);
+    });
+
     test('an empty file is nothing to do', async t => {
         const api = await mockApi(t);
         const result = await caplo(['relations', 'create', '--main', '--file', '-'], {

@@ -119,9 +119,18 @@ The links between a BPMN diagram and entities are not in its XML, and saving rep
 
 - Data goes to stdout, messages to stderr.
 - Tables are tab-separated without a header when piped. `--json` prints what the API answered.
-- Exit codes: `0` done, `1` failed, also when some items of a batch failed, `2` wrong usage.
 - With `--json`, errors are JSON on stderr.
 - Past the rate limit of the API the command waits and goes on. After an outage it repeats reads, not writes.
+
+| Exit code | Meaning                                                    |
+| --------- | ---------------------------------------------------------- |
+| `0`       | Done                                                       |
+| `1`       | Failed, also when some items of a batch failed             |
+| `2`       | Wrong usage                                                |
+| `3`       | No API key, or one that is invalid, revoked or expired     |
+| `4`       | The API key or its team lacks a permission for the command |
+
+What a key may not see, such as someone's personal draft, is reported as not found, with `1`.
 
 ```yaml
 - run: npx --yes @caplo-ai/cli@0.1 entities create --main --file entities.json --on-existing merge
