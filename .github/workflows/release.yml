@@ -1,0 +1,35 @@
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        uses: ./.github/workflows/ci.yml
+
+    publish:
+        needs: test
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # Add required reviewers to this environment to approve each release.
+        environment: npm
+        permissions:
+            contents: read
+            # npm trusted publishing: no token is stored anywhere.
+            id-token: write
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org
+            - name: Check that the tag is the version of the package
+              run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+            - run: npm ci
+            - run: npm publish

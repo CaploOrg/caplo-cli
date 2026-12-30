@@ -1,0 +1,5370 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Caplo Public REST API",
+    "version": "1.0.0",
+    "description": "Workspace-scoped access to the Caplo repository: entities, relations, documents, Process BPMN diagrams and drafts, plus diagram lists and images. Authenticate with a Caplo API key (`Authorization: Bearer caplo_sk_...`); a key belongs to one workspace, which `GET /me` shows. Reads may send `Caplo-Draft-Id` to see a draft, which needs the `drafts:read` scope. Mutations send exactly one write target: `Caplo-Write-Target: main` or `Caplo-Draft-Id`; writing to a draft needs `drafts:write`. A response read from or written to a draft carries the `Caplo-Draft-Id` header. Publishing a draft stays in the Caplo UI. Each operation lists the API key scopes it always needs in `x-caplo-scopes`."
+  },
+  "servers": [
+    {
+      "url": "https://app.caplo.ai/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "caplo_sk",
+        "description": "Workspace API key minted in Caplo Settings → API keys."
+      }
+    },
+    "schemas": {
+      "BpmnDiagram": {
+        "type": "object",
+        "properties": {
+          "entity_bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BpmnEntityBinding"
+            }
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Process entity the diagram belongs to."
+          },
+          "xml": {
+            "type": "string",
+            "description": "Complete self-contained BPMN 2.0 XML, including the DI section."
+          }
+        },
+        "required": [
+          "entity_bindings",
+          "entity_id",
+          "xml"
+        ]
+      },
+      "BpmnEntityBinding": {
+        "type": "object",
+        "properties": {
+          "bpmn_element_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "BPMN element id from the XML, for example Activity_2."
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The linked entity."
+          },
+          "name": {
+            "type": "string",
+            "description": "The linked entity's name."
+          },
+          "type": {
+            "type": "string",
+            "description": "An entity type, as listed by GET /entity-types. New types can appear."
+          }
+        },
+        "required": [
+          "bpmn_element_id",
+          "entity_id",
+          "name",
+          "type"
+        ]
+      },
+      "Draft": {
+        "type": "object",
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "creator_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who created the draft. GET /members names them."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_private": {
+            "type": "boolean",
+            "description": "True for a Personal draft, which only its owner sees."
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who owns the draft. GET /members names them."
+          },
+          "reviewer_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reviewer assigned in Caplo, null on Personal drafts. GET /members names them."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "published"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updater_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who last changed the draft. GET /members names them."
+          },
+          "url": {
+            "type": "string",
+            "description": "Absolute URL of the draft in Caplo, where it is reviewed and published."
+          }
+        },
+        "required": [
+          "created_at",
+          "creator_id",
+          "description",
+          "id",
+          "is_private",
+          "name",
+          "owner_id",
+          "reviewer_id",
+          "status",
+          "updated_at",
+          "updater_id",
+          "url"
+        ]
+      },
+      "Entity": {
+        "type": "object",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "creator_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who created the entity. GET /members names them."
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the entity is soft-deleted."
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who soft-deleted the entity. GET /members names them."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "description": "Stored properties; {} when there are none."
+          },
+          "type": {
+            "type": "string",
+            "description": "An entity type, as listed by GET /entity-types. New types can appear."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updater_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who last changed the entity. GET /members names them."
+          }
+        },
+        "required": [
+          "created_at",
+          "creator_id",
+          "deleted_at",
+          "deleted_by",
+          "id",
+          "name",
+          "properties",
+          "type",
+          "updated_at",
+          "updater_id"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "JsonValue": {
+        "description": "Any JSON value."
+      },
+      "Relation": {
+        "type": "object",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "creator_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who created the relation. GET /members names them."
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the relation is soft-deleted."
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who soft-deleted the relation. GET /members names them."
+          },
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from_type": {
+            "type": "string",
+            "description": "An entity type, as listed by GET /entity-types. New types can appear."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "description": "Stored properties; {} when there are none."
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to_type": {
+            "type": "string",
+            "description": "An entity type, as listed by GET /entity-types. New types can appear."
+          },
+          "type": {
+            "type": "string",
+            "description": "A relation type, as listed by GET /relation-types. New types can appear."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updater_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who last changed the relation. GET /members names them."
+          }
+        },
+        "required": [
+          "created_at",
+          "creator_id",
+          "deleted_at",
+          "deleted_by",
+          "from",
+          "from_type",
+          "id",
+          "name",
+          "properties",
+          "to",
+          "to_type",
+          "type",
+          "updated_at",
+          "updater_id"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Workspace",
+      "description": "The API key, its scopes and the workspace it belongs to."
+    },
+    {
+      "name": "Members",
+      "description": "The people in the workspace, to name the user ids that entities, relations and drafts carry."
+    },
+    {
+      "name": "Metamodel",
+      "description": "Entity and relation types enabled in the workspace, their property schemas and which relation types may join two entity types."
+    },
+    {
+      "name": "Entities",
+      "description": "Repository entities: list, search, get, create, update and soft-delete."
+    },
+    {
+      "name": "Relations",
+      "description": "Relations between entities: list, get, create, update and soft-delete."
+    },
+    {
+      "name": "Entity documents",
+      "description": "The document linked to an entity, read and written as Markdown."
+    },
+    {
+      "name": "Process BPMN",
+      "description": "The BPMN diagram of a Process entity."
+    },
+    {
+      "name": "Drafts",
+      "description": "Drafts hold changes for review. Send `Caplo-Draft-Id` to read or write one. Publishing a draft stays in the Caplo UI."
+    },
+    {
+      "name": "Diagrams",
+      "description": "Diagrams of the repository: list them, find the ones that show an entity, and download an image. Diagrams are drawn in the Caplo app."
+    }
+  ],
+  "paths": {
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Describe the API key and its workspace",
+        "description": "Every API key belongs to one workspace. Use this to confirm which workspace and team a key acts in, and which scopes it holds.",
+        "tags": [
+          "Workspace"
+        ],
+        "x-caplo-scopes": [],
+        "responses": {
+          "200": {
+            "description": "Describe the API key and its workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "api_key": {
+                      "type": "object",
+                      "properties": {
+                        "expires_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "prefix": {
+                          "type": "string"
+                        },
+                        "scopes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "team": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "expires_at",
+                        "id",
+                        "name",
+                        "prefix",
+                        "scopes",
+                        "team"
+                      ]
+                    },
+                    "user_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "workspace": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api_key",
+                    "user_id",
+                    "workspace"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members": {
+      "get": {
+        "operationId": "listMembers",
+        "summary": "List workspace members",
+        "description": "The people in the workspace, in user id order. Use it to name the `creator_id`, `updater_id`, `deleted_by`, `owner_id` and `reviewer_id` of other responses. Someone who left the workspace is not listed, so their ids stay unnamed.",
+        "tags": [
+          "Members"
+        ],
+        "x-caplo-scopes": [
+          "members:read"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "`next_cursor` from the previous page. Send the same filters with it. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_total",
+            "description": "true: also return `total`, the number of rows that match the filters over all pages. Counting takes extra time on large lists, so ask once, on the first page.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Rows per page, 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "description": "Only these user ids. Repeat id for several, up to 100, to name the ids of a page in one call.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List workspace members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The user id that creator_id, updater_id and the like hold."
+                          },
+                          "name": {
+                            "description": "First and last name. Null when the profile has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "email",
+                          "id",
+                          "name"
+                        ]
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "True when another page follows."
+                    },
+                    "next_cursor": {
+                      "description": "Pass as `cursor` for the next page. Null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "description": "Rows that match the filters over all pages. Only with `include_total=true`.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/entity-types": {
+      "get": {
+        "operationId": "listEntityTypes",
+        "summary": "List enabled entity types and property schemas",
+        "tags": [
+          "Metamodel"
+        ],
+        "x-caplo-scopes": [
+          "entities:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "List enabled entity types and property schemas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "description": "Name shown in Caplo, such as \"Business Actor\"."
+                          },
+                          "layer": {
+                            "type": "string",
+                            "description": "ArchiMate layer: strategy, business, application, technology, physical, implementation, motivation, other, or non-archi for Caplo-only types."
+                          },
+                          "properties": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "config": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {}
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Type-specific settings, such as the options of a select."
+                                },
+                                "example": {
+                                  "description": "Example value to write."
+                                },
+                                "help_text": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "text",
+                                    "hyperlink",
+                                    "textarea",
+                                    "number",
+                                    "currency",
+                                    "boolean",
+                                    "select",
+                                    "multiselect",
+                                    "slider",
+                                    "date",
+                                    "datetime",
+                                    "timePeriod",
+                                    "dateOrRange",
+                                    "User",
+                                    "Users",
+                                    "entityRef"
+                                  ]
+                                },
+                                "value_schema": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "JSON Schema of the value to write."
+                                },
+                                "write_help": {
+                                  "type": "string",
+                                  "description": "How to write this property."
+                                }
+                              },
+                              "required": [
+                                "config",
+                                "example",
+                                "help_text",
+                                "key",
+                                "label",
+                                "type",
+                                "value_schema",
+                                "write_help"
+                              ],
+                              "description": "One property definition, with a value schema, example and write help."
+                            }
+                          },
+                          "type": {
+                            "type": "string",
+                            "description": "The value to send as an entity `type`."
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "layer",
+                          "properties",
+                          "type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relation-types": {
+      "get": {
+        "operationId": "listRelationTypes",
+        "summary": "List enabled relation types and property schemas",
+        "description": "Send `from_type` and `to_type` to get only the relation types the workspace metamodel allows between those two entity types, each with its `storage_direction`.",
+        "tags": [
+          "Metamodel"
+        ],
+        "x-caplo-scopes": [
+          "relations:read"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from_type",
+            "description": "With to_type: only relation types allowed from this entity type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application",
+                "capability",
+                "process",
+                "valueStream",
+                "dataObject",
+                "workPackage",
+                "businessActor",
+                "businessService",
+                "businessObject",
+                "goal",
+                "outcome",
+                "facility",
+                "applicationService",
+                "applicationInterface",
+                "itInfrastructure",
+                "resource",
+                "courseOfAction",
+                "deliverable",
+                "implementationEvent",
+                "plateau",
+                "gap",
+                "businessRole",
+                "businessCollaboration",
+                "businessInterface",
+                "businessFunction",
+                "businessInteraction",
+                "businessEvent",
+                "contract",
+                "representation",
+                "product",
+                "applicationCollaboration",
+                "applicationFunction",
+                "applicationInteraction",
+                "applicationProcess",
+                "applicationEvent",
+                "device",
+                "systemSoftware",
+                "technologyCollaboration",
+                "technologyInterface",
+                "path",
+                "communicationNetwork",
+                "technologyFunction",
+                "technologyProcess",
+                "technologyInteraction",
+                "technologyEvent",
+                "technologyService",
+                "artifact",
+                "equipment",
+                "distributionNetwork",
+                "material",
+                "stakeholder",
+                "driver",
+                "assessment",
+                "principle",
+                "requirement",
+                "constraint",
+                "meaning",
+                "value",
+                "location",
+                "grouping",
+                "vendor"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_type",
+            "description": "With from_type: only relation types allowed to this entity type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application",
+                "capability",
+                "process",
+                "valueStream",
+                "dataObject",
+                "workPackage",
+                "businessActor",
+                "businessService",
+                "businessObject",
+                "goal",
+                "outcome",
+                "facility",
+                "applicationService",
+                "applicationInterface",
+                "itInfrastructure",
+                "resource",
+                "courseOfAction",
+                "deliverable",
+                "implementationEvent",
+                "plateau",
+                "gap",
+                "businessRole",
+                "businessCollaboration",
+                "businessInterface",
+                "businessFunction",
+                "businessInteraction",
+                "businessEvent",
+                "contract",
+                "representation",
+                "product",
+                "applicationCollaboration",
+                "applicationFunction",
+                "applicationInteraction",
+                "applicationProcess",
+                "applicationEvent",
+                "device",
+                "systemSoftware",
+                "technologyCollaboration",
+                "technologyInterface",
+                "path",
+                "communicationNetwork",
+                "technologyFunction",
+                "technologyProcess",
+                "technologyInteraction",
+                "technologyEvent",
+                "technologyService",
+                "artifact",
+                "equipment",
+                "distributionNetwork",
+                "material",
+                "stakeholder",
+                "driver",
+                "assessment",
+                "principle",
+                "requirement",
+                "constraint",
+                "meaning",
+                "value",
+                "location",
+                "grouping",
+                "vendor"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List enabled relation types and property schemas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "description": "Name shown in Caplo, such as \"Assigned to\"."
+                          },
+                          "properties": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "config": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {}
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Type-specific settings, such as the options of a select."
+                                },
+                                "example": {
+                                  "description": "Example value to write."
+                                },
+                                "help_text": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "text",
+                                    "hyperlink",
+                                    "textarea",
+                                    "number",
+                                    "currency",
+                                    "boolean",
+                                    "select",
+                                    "multiselect",
+                                    "slider",
+                                    "date",
+                                    "datetime",
+                                    "timePeriod",
+                                    "dateOrRange",
+                                    "User",
+                                    "Users",
+                                    "entityRef"
+                                  ]
+                                },
+                                "value_schema": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "JSON Schema of the value to write."
+                                },
+                                "write_help": {
+                                  "type": "string",
+                                  "description": "How to write this property."
+                                }
+                              },
+                              "required": [
+                                "config",
+                                "example",
+                                "help_text",
+                                "key",
+                                "label",
+                                "type",
+                                "value_schema",
+                                "write_help"
+                              ],
+                              "description": "One property definition, with a value schema, example and write help."
+                            }
+                          },
+                          "storage_direction": {
+                            "description": "With from_type and to_type only. reversed: Caplo stores the relation with from and to swapped.",
+                            "type": "string",
+                            "enum": [
+                              "as_requested",
+                              "reversed"
+                            ]
+                          },
+                          "type": {
+                            "type": "string",
+                            "description": "The value to send as a relation `type`."
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "properties",
+                          "type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/entities": {
+      "get": {
+        "operationId": "listEntities",
+        "summary": "List, search and sync entities",
+        "description": "Search by name with `q` before creating an entity. Read up to 100 known entities at once with repeated `id`. To sync changes, send `updated_after` with the time of your last run and `include_deleted=true`. Filter on stored properties with `property.<key>=<value>` (exact text match; repeat for different keys). Example: `property.source_repository=acme/api`.",
+        "tags": [
+          "Entities"
+        ],
+        "x-caplo-scopes": [
+          "entities:read"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "`next_cursor` from the previous page. Send the same filters with it. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_total",
+            "description": "true: also return `total`, the number of rows that match the filters over all pages. Counting takes extra time on large lists, so ask once, on the first page.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Rows per page, 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "updated_after",
+            "description": "Only rows changed after this ISO 8601 time, oldest change first, for syncing changes since the last run. Without it, rows come in id order. Follow next_cursor to the end, then keep the largest updated_at you received as the next updated_after. Times are compared at the database's microsecond precision but returned to the millisecond, so the last rows of a run can come again: apply changes idempotently. Send include_deleted=true to see deletions too.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "description": "Only these entities. Repeat id for several, up to 100, to read them in one call instead of one GET each.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_deleted",
+            "description": "true: also return soft-deleted rows, with deleted_at set. Use it with updated_after to sync deletions.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "description": "Name search, case-insensitive. Every word of one value must appear in the name, in any order. Repeat q for alternatives (full name, acronym, distinctive word), up to 8. Combines with the other filters and keeps the sort order.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "description": "Only entities of this type. Repeat type for several.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "application",
+                    "capability",
+                    "process",
+                    "valueStream",
+                    "dataObject",
+                    "workPackage",
+                    "businessActor",
+                    "businessService",
+                    "businessObject",
+                    "goal",
+                    "outcome",
+                    "facility",
+                    "applicationService",
+                    "applicationInterface",
+                    "itInfrastructure",
+                    "resource",
+                    "courseOfAction",
+                    "deliverable",
+                    "implementationEvent",
+                    "plateau",
+                    "gap",
+                    "businessRole",
+                    "businessCollaboration",
+                    "businessInterface",
+                    "businessFunction",
+                    "businessInteraction",
+                    "businessEvent",
+                    "contract",
+                    "representation",
+                    "product",
+                    "applicationCollaboration",
+                    "applicationFunction",
+                    "applicationInteraction",
+                    "applicationProcess",
+                    "applicationEvent",
+                    "device",
+                    "systemSoftware",
+                    "technologyCollaboration",
+                    "technologyInterface",
+                    "path",
+                    "communicationNetwork",
+                    "technologyFunction",
+                    "technologyProcess",
+                    "technologyInteraction",
+                    "technologyEvent",
+                    "technologyService",
+                    "artifact",
+                    "equipment",
+                    "distributionNetwork",
+                    "material",
+                    "stakeholder",
+                    "driver",
+                    "assessment",
+                    "principle",
+                    "requirement",
+                    "constraint",
+                    "meaning",
+                    "value",
+                    "location",
+                    "grouping",
+                    "vendor"
+                  ]
+                },
+                {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "application",
+                      "capability",
+                      "process",
+                      "valueStream",
+                      "dataObject",
+                      "workPackage",
+                      "businessActor",
+                      "businessService",
+                      "businessObject",
+                      "goal",
+                      "outcome",
+                      "facility",
+                      "applicationService",
+                      "applicationInterface",
+                      "itInfrastructure",
+                      "resource",
+                      "courseOfAction",
+                      "deliverable",
+                      "implementationEvent",
+                      "plateau",
+                      "gap",
+                      "businessRole",
+                      "businessCollaboration",
+                      "businessInterface",
+                      "businessFunction",
+                      "businessInteraction",
+                      "businessEvent",
+                      "contract",
+                      "representation",
+                      "product",
+                      "applicationCollaboration",
+                      "applicationFunction",
+                      "applicationInteraction",
+                      "applicationProcess",
+                      "applicationEvent",
+                      "device",
+                      "systemSoftware",
+                      "technologyCollaboration",
+                      "technologyInterface",
+                      "path",
+                      "communicationNetwork",
+                      "technologyFunction",
+                      "technologyProcess",
+                      "technologyInteraction",
+                      "technologyEvent",
+                      "technologyService",
+                      "artifact",
+                      "equipment",
+                      "distributionNetwork",
+                      "material",
+                      "stakeholder",
+                      "driver",
+                      "assessment",
+                      "principle",
+                      "requirement",
+                      "constraint",
+                      "meaning",
+                      "value",
+                      "location",
+                      "grouping",
+                      "vendor"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List, search and sync entities",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Entity"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "True when another page follows."
+                    },
+                    "next_cursor": {
+                      "description": "Pass as `cursor` for the next page. Null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "description": "Rows that match the filters over all pages. Only with `include_total=true`.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEntities",
+        "summary": "Create or merge up to 100 entities",
+        "description": "On main or in a draft. An entity is identified by its type and name. Each item gets its own result: `created`, `existing` (the type and name are taken; its id is returned), `updated` (with `on_existing=merge`, its properties changed) or `error`. One failed item does not stop the rest, so the call answers 200 even when items fail: check `counts.error`. A soft-deleted match is restored on its id. The call is safe to repeat.",
+        "tags": [
+          "Entities"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entities": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "properties": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/JsonValue"
+                          }
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "application",
+                            "capability",
+                            "process",
+                            "valueStream",
+                            "dataObject",
+                            "workPackage",
+                            "businessActor",
+                            "businessService",
+                            "businessObject",
+                            "goal",
+                            "outcome",
+                            "facility",
+                            "applicationService",
+                            "applicationInterface",
+                            "itInfrastructure",
+                            "resource",
+                            "courseOfAction",
+                            "deliverable",
+                            "implementationEvent",
+                            "plateau",
+                            "gap",
+                            "businessRole",
+                            "businessCollaboration",
+                            "businessInterface",
+                            "businessFunction",
+                            "businessInteraction",
+                            "businessEvent",
+                            "contract",
+                            "representation",
+                            "product",
+                            "applicationCollaboration",
+                            "applicationFunction",
+                            "applicationInteraction",
+                            "applicationProcess",
+                            "applicationEvent",
+                            "device",
+                            "systemSoftware",
+                            "technologyCollaboration",
+                            "technologyInterface",
+                            "path",
+                            "communicationNetwork",
+                            "technologyFunction",
+                            "technologyProcess",
+                            "technologyInteraction",
+                            "technologyEvent",
+                            "technologyService",
+                            "artifact",
+                            "equipment",
+                            "distributionNetwork",
+                            "material",
+                            "stakeholder",
+                            "driver",
+                            "assessment",
+                            "principle",
+                            "requirement",
+                            "constraint",
+                            "meaning",
+                            "value",
+                            "location",
+                            "grouping",
+                            "vendor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "One to 100 entities. Send one item to create one entity."
+                  },
+                  "on_existing": {
+                    "default": "skip",
+                    "description": "What to do with an item that is already there. skip (default): return it as `existing` and leave it unchanged. merge: merge the item's properties into it as PATCH does (null removes a key); it comes back `updated` when a value changed, else `existing`.",
+                    "type": "string",
+                    "enum": [
+                      "skip",
+                      "merge"
+                    ]
+                  }
+                },
+                "required": [
+                  "entities"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Create or merge up to 100 entities",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "created": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "existing": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "created",
+                        "error",
+                        "existing",
+                        "updated"
+                      ]
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "index": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "created",
+                              "existing",
+                              "updated",
+                              "error"
+                            ],
+                            "description": "existing: an entity with this type and name was already there (its id is returned). updated: it was there and on_existing=merge changed its properties."
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "name",
+                          "status",
+                          "type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "counts",
+                    "results"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/entities/{id}": {
+      "get": {
+        "operationId": "getEntity",
+        "summary": "Get entity",
+        "description": "Answers 404 for a soft-deleted entity unless `include_deleted=true`. Read many entities at once with GET /entities and repeated `id`.",
+        "tags": [
+          "Entities"
+        ],
+        "x-caplo-scopes": [
+          "entities:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_deleted",
+            "description": "true: return the row even when it is soft-deleted, with deleted_at set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get entity",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateEntity",
+        "summary": "Update entity",
+        "description": "Properties are merged into the stored ones; null removes a key.",
+        "tags": [
+          "Entities"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "properties": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Update entity",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEntity",
+        "summary": "Soft-delete entity",
+        "description": "Also soft-deletes its relations. Deleting an entity that is already deleted answers 204 too, so a retry is safe.",
+        "tags": [
+          "Entities"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relations": {
+      "get": {
+        "operationId": "listRelations",
+        "summary": "List, search and sync relations",
+        "description": "Read up to 100 known relations at once with repeated `id`. To sync changes, send `updated_after` with the time of your last run and `include_deleted=true`. Filter on stored properties with `property.<key>=<value>` (exact text match; repeat for different keys). Example: `property.source_repository=acme/api`.",
+        "tags": [
+          "Relations"
+        ],
+        "x-caplo-scopes": [
+          "relations:read"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "`next_cursor` from the previous page. Send the same filters with it. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_total",
+            "description": "true: also return `total`, the number of rows that match the filters over all pages. Counting takes extra time on large lists, so ask once, on the first page.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Rows per page, 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "updated_after",
+            "description": "Only rows changed after this ISO 8601 time, oldest change first, for syncing changes since the last run. Without it, rows come in id order. Follow next_cursor to the end, then keep the largest updated_at you received as the next updated_after. Times are compared at the database's microsecond precision but returned to the millisecond, so the last rows of a run can come again: apply changes idempotently. Send include_deleted=true to see deletions too.",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity",
+            "description": "Relations touching this entity in either direction. Repeat entity for several, up to 100.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "description": "Only these relations. Repeat id for several, up to 100, to read them in one call instead of one GET each.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_deleted",
+            "description": "true: also return soft-deleted rows, with deleted_at set. Use it with updated_after to sync deletions.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "description": "Only relations of this type. Repeat type for several.",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "association",
+                    "child-of",
+                    "aggregated-by",
+                    "assigned-to",
+                    "realizes",
+                    "specializes",
+                    "accessed-by",
+                    "serves",
+                    "influences",
+                    "triggers",
+                    "flows"
+                  ]
+                },
+                {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "association",
+                      "child-of",
+                      "aggregated-by",
+                      "assigned-to",
+                      "realizes",
+                      "specializes",
+                      "accessed-by",
+                      "serves",
+                      "influences",
+                      "triggers",
+                      "flows"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List, search and sync relations",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Relation"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "True when another page follows."
+                    },
+                    "next_cursor": {
+                      "description": "Pass as `cursor` for the next page. Null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "description": "Rows that match the filters over all pages. Only with `include_total=true`.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRelations",
+        "summary": "Create or merge up to 100 relations",
+        "description": "On main or in a draft. Endpoints are entity ids or `{type, name}`; in a draft, a name may point at an entity created earlier in that draft. Relations are stored in their canonical direction: `reversed` says when from and to were swapped, and `reads` says how the stored relation reads. Each item gets its own result: `created`, `existing` (this relation is already there; its id is returned), `updated` (with `on_existing=merge`, its properties changed) or `error`. One failed item does not stop the rest, so the call answers 200 even when items fail: check `counts.error`.",
+        "tags": [
+          "Relations"
+        ],
+        "x-caplo-scopes": [
+          "relations:write"
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on_existing": {
+                    "default": "skip",
+                    "description": "What to do with an item that is already there. skip (default): return it as `existing` and leave it unchanged. merge: merge the item's properties into it as PATCH does (null removes a key); it comes back `updated` when a value changed, else `existing`.",
+                    "type": "string",
+                    "enum": [
+                      "skip",
+                      "merge"
+                    ]
+                  },
+                  "relations": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "application",
+                                    "capability",
+                                    "process",
+                                    "valueStream",
+                                    "dataObject",
+                                    "workPackage",
+                                    "businessActor",
+                                    "businessService",
+                                    "businessObject",
+                                    "goal",
+                                    "outcome",
+                                    "facility",
+                                    "applicationService",
+                                    "applicationInterface",
+                                    "itInfrastructure",
+                                    "resource",
+                                    "courseOfAction",
+                                    "deliverable",
+                                    "implementationEvent",
+                                    "plateau",
+                                    "gap",
+                                    "businessRole",
+                                    "businessCollaboration",
+                                    "businessInterface",
+                                    "businessFunction",
+                                    "businessInteraction",
+                                    "businessEvent",
+                                    "contract",
+                                    "representation",
+                                    "product",
+                                    "applicationCollaboration",
+                                    "applicationFunction",
+                                    "applicationInteraction",
+                                    "applicationProcess",
+                                    "applicationEvent",
+                                    "device",
+                                    "systemSoftware",
+                                    "technologyCollaboration",
+                                    "technologyInterface",
+                                    "path",
+                                    "communicationNetwork",
+                                    "technologyFunction",
+                                    "technologyProcess",
+                                    "technologyInteraction",
+                                    "technologyEvent",
+                                    "technologyService",
+                                    "artifact",
+                                    "equipment",
+                                    "distributionNetwork",
+                                    "material",
+                                    "stakeholder",
+                                    "driver",
+                                    "assessment",
+                                    "principle",
+                                    "requirement",
+                                    "constraint",
+                                    "meaning",
+                                    "value",
+                                    "location",
+                                    "grouping",
+                                    "vendor"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "description": "Entity id, or {type, name}."
+                        },
+                        "name": {
+                          "description": "Omit to reuse a relation of this type between the same entities, or to create one named after the type label. Name relations to keep several of one type apart.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "properties": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/JsonValue"
+                          }
+                        },
+                        "to": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "application",
+                                    "capability",
+                                    "process",
+                                    "valueStream",
+                                    "dataObject",
+                                    "workPackage",
+                                    "businessActor",
+                                    "businessService",
+                                    "businessObject",
+                                    "goal",
+                                    "outcome",
+                                    "facility",
+                                    "applicationService",
+                                    "applicationInterface",
+                                    "itInfrastructure",
+                                    "resource",
+                                    "courseOfAction",
+                                    "deliverable",
+                                    "implementationEvent",
+                                    "plateau",
+                                    "gap",
+                                    "businessRole",
+                                    "businessCollaboration",
+                                    "businessInterface",
+                                    "businessFunction",
+                                    "businessInteraction",
+                                    "businessEvent",
+                                    "contract",
+                                    "representation",
+                                    "product",
+                                    "applicationCollaboration",
+                                    "applicationFunction",
+                                    "applicationInteraction",
+                                    "applicationProcess",
+                                    "applicationEvent",
+                                    "device",
+                                    "systemSoftware",
+                                    "technologyCollaboration",
+                                    "technologyInterface",
+                                    "path",
+                                    "communicationNetwork",
+                                    "technologyFunction",
+                                    "technologyProcess",
+                                    "technologyInteraction",
+                                    "technologyEvent",
+                                    "technologyService",
+                                    "artifact",
+                                    "equipment",
+                                    "distributionNetwork",
+                                    "material",
+                                    "stakeholder",
+                                    "driver",
+                                    "assessment",
+                                    "principle",
+                                    "requirement",
+                                    "constraint",
+                                    "meaning",
+                                    "value",
+                                    "location",
+                                    "grouping",
+                                    "vendor"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "description": "Entity id, or {type, name}."
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "association",
+                            "child-of",
+                            "aggregated-by",
+                            "assigned-to",
+                            "realizes",
+                            "specializes",
+                            "accessed-by",
+                            "serves",
+                            "influences",
+                            "triggers",
+                            "flows"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "One to 100 relations. Send one item to create one relation."
+                  }
+                },
+                "required": [
+                  "relations"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Create or merge up to 100 relations",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "created": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "existing": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "created",
+                        "error",
+                        "existing",
+                        "updated"
+                      ]
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "index": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "reads": {
+                            "type": "string"
+                          },
+                          "reversed": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "created",
+                              "existing",
+                              "updated",
+                              "error"
+                            ]
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "status",
+                          "type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "counts",
+                    "results"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relations/{id}": {
+      "get": {
+        "operationId": "getRelation",
+        "summary": "Get relation",
+        "description": "Answers 404 for a soft-deleted relation unless `include_deleted=true`. Read many relations at once with GET /relations and repeated `id`.",
+        "tags": [
+          "Relations"
+        ],
+        "x-caplo-scopes": [
+          "relations:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_deleted",
+            "description": "true: return the row even when it is soft-deleted, with deleted_at set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get relation",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateRelation",
+        "summary": "Update relation",
+        "description": "Properties are merged into the stored ones; null removes a key.",
+        "tags": [
+          "Relations"
+        ],
+        "x-caplo-scopes": [
+          "relations:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "properties": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Update relation",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRelation",
+        "summary": "Soft-delete relation",
+        "description": "Deleting a relation that is already deleted answers 204 too, so a retry is safe.",
+        "tags": [
+          "Relations"
+        ],
+        "x-caplo-scopes": [
+          "relations:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/entities/{id}/document": {
+      "get": {
+        "operationId": "getEntityDocument",
+        "summary": "Get entity document",
+        "description": "The document linked to an entity, as GitHub-flavored Markdown. Returns 404 when the entity is missing or soft-deleted, or has no saved document.",
+        "tags": [
+          "Entity documents"
+        ],
+        "x-caplo-scopes": [
+          "entities:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get entity document",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entity_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "markdown": {
+                      "type": "string",
+                      "description": "GitHub-flavored Markdown."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Absolute URL of the document in Caplo."
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "Live optimistic concurrency token. Send it back as expected_version."
+                    }
+                  },
+                  "required": [
+                    "entity_id",
+                    "markdown",
+                    "url",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putEntityDocument",
+        "summary": "Create or replace entity document",
+        "description": "Create or replace the document linked to an entity. Send GitHub-flavored Markdown. Optional expected_version locks a live write; omit it for last-write-wins. Draft saves ignore expected_version.",
+        "tags": [
+          "Entity documents"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "description": "Live optimistic concurrency token. Omit, or send null, for last-write-wins. Ignored on a draft.",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "description": "GitHub-flavored Markdown, at most 5 MB. Pipe tables are supported."
+                  }
+                },
+                "required": [
+                  "markdown"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Create or replace entity document",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entity_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Absolute URL of the document in Caplo."
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "Live optimistic concurrency token. Send it back as expected_version."
+                    }
+                  },
+                  "required": [
+                    "entity_id",
+                    "url",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Live document version does not match expected_version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEntityDocument",
+        "summary": "Delete entity document",
+        "description": "Tombstone the document linked to an entity. The entity remains.",
+        "tags": [
+          "Entity documents"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/entities/{id}/bpmn": {
+      "get": {
+        "operationId": "getEntityBpmn",
+        "summary": "Get Process BPMN diagram",
+        "description": "The stored BPMN 2.0 XML of a Process entity in `xml` and its repository links in `entity_bindings`. The path id is the Process entity id. Returns 404 when the entity is missing, soft-deleted or not a process, or has no BPMN diagram.\n\nLinks are only in `entity_bindings`, each with the linked entity's `entity_id`, `type` and `name`; `xml` keeps Caplo's `caplo:taskLink` extension for task URLs. `entity_bindings` include links to entities that are unapproved or soft-deleted. Sending `xml` and `entity_bindings` back to PUT unchanged keeps the diagram as it is.",
+        "tags": [
+          "Process BPMN"
+        ],
+        "x-caplo-scopes": [
+          "entities:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get Process BPMN diagram",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BpmnDiagram"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putEntityBpmn",
+        "summary": "Create or replace Process BPMN diagram",
+        "description": "Create or replace the BPMN diagram of an existing Process entity; create the Process with POST /entities first. The path id is the Process entity id. Returns 404 when the entity is missing or is not a process, and 200 on both create and replace. Writes are last-write-wins.\n\n`xml` is complete BPMN 2.0 XML, including the DI section (`bpmndi:BPMNDiagram`, `bpmndi:BPMNPlane`, shapes, edges and bounds), and every element the DI section refers to must exist in the process. To change a diagram, start from the `xml` GET returns and keep its `caplo:taskLink` extensions.\n\n`entity_bindings` replaces the diagram's links: after the write, the links are exactly this list, so send every link to keep and `[]` for none. Each item links a task, lane or pool participant to a repository entity: `{ bpmn_element_id, entity_id }` or `{ bpmn_element_id, type, name }`, where `bpmn_element_id` is the element's id in `xml` and `entity_id`, or `type` and `name` exactly, name an existing entity. An item as GET returns it, with all three, works too: `type` and `name` must then be the entity's. The write fails with 400 when an item names an element that is not a task, lane or participant in `xml`, links one element twice, names an entity that does not exist, or sends a `type` or `name` that is not its `entity_id`'s, and when `xml` carries `caplo:entityRef` nodes. A task keeps its own `name` as the step label; a lane or participant takes the linked entity's name.\n\nThis writes the Process's repository BPMN only. It does not change any diagram shape that shows it.",
+        "tags": [
+          "Process BPMN"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "xml": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "entity_bindings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bpmn_element_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "entity_id": {
+                          "description": "The entity to link. Send it, or type and name.",
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "description": "The entity's exact name. With entity_id, it must match.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "type": {
+                          "description": "The entity's type. With entity_id, it must match.",
+                          "type": "string",
+                          "enum": [
+                            "application",
+                            "capability",
+                            "process",
+                            "valueStream",
+                            "dataObject",
+                            "workPackage",
+                            "businessActor",
+                            "businessService",
+                            "businessObject",
+                            "goal",
+                            "outcome",
+                            "facility",
+                            "applicationService",
+                            "applicationInterface",
+                            "itInfrastructure",
+                            "resource",
+                            "courseOfAction",
+                            "deliverable",
+                            "implementationEvent",
+                            "plateau",
+                            "gap",
+                            "businessRole",
+                            "businessCollaboration",
+                            "businessInterface",
+                            "businessFunction",
+                            "businessInteraction",
+                            "businessEvent",
+                            "contract",
+                            "representation",
+                            "product",
+                            "applicationCollaboration",
+                            "applicationFunction",
+                            "applicationInteraction",
+                            "applicationProcess",
+                            "applicationEvent",
+                            "device",
+                            "systemSoftware",
+                            "technologyCollaboration",
+                            "technologyInterface",
+                            "path",
+                            "communicationNetwork",
+                            "technologyFunction",
+                            "technologyProcess",
+                            "technologyInteraction",
+                            "technologyEvent",
+                            "technologyService",
+                            "artifact",
+                            "equipment",
+                            "distributionNetwork",
+                            "material",
+                            "stakeholder",
+                            "driver",
+                            "assessment",
+                            "principle",
+                            "requirement",
+                            "constraint",
+                            "meaning",
+                            "value",
+                            "location",
+                            "grouping",
+                            "vendor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "bpmn_element_id"
+                      ],
+                      "additionalProperties": false,
+                      "description": "One link: entity_id, or type and name. A binding as GET returns it, with all three, works too."
+                    },
+                    "description": "Every link of the diagram after the write. [] removes them all."
+                  }
+                },
+                "required": [
+                  "xml",
+                  "entity_bindings"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Create or replace Process BPMN diagram",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BpmnDiagram"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteBpmnDiagram",
+        "summary": "Delete the BPMN diagram of a Process",
+        "description": "Soft-delete the BPMN diagram of a Process entity. The Process stays; DELETE /entities/{id} removes both. Returns 404 when the entity is missing or is not a process.",
+        "tags": [
+          "Process BPMN"
+        ],
+        "x-caplo-scopes": [
+          "entities:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Draft to write to (needs the `drafts:write` scope). Send this or `Caplo-Write-Target: main`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Write-Target",
+            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing or invalid write target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/drafts": {
+      "get": {
+        "operationId": "listDrafts",
+        "summary": "List drafts",
+        "description": "Most recently changed first.",
+        "tags": [
+          "Drafts"
+        ],
+        "x-caplo-scopes": [
+          "drafts:read"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "`next_cursor` from the previous page. Send the same filters with it. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_total",
+            "description": "true: also return `total`, the number of rows that match the filters over all pages. Counting takes extra time on large lists, so ask once, on the first page.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Rows per page, 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "Only drafts in this state. Omit for both.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "published"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Drafts visible to the API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Draft"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "True when another page follows."
+                    },
+                    "next_cursor": {
+                      "description": "Pass as `cursor` for the next page. Null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "description": "Rows that match the filters over all pages. Only with `include_total=true`.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDraft",
+        "summary": "Create draft",
+        "description": "Send `Caplo-Draft-Id` with the returned id to write into the draft. Share its `url` with whoever reviews and publishes it in Caplo.",
+        "tags": [
+          "Drafts"
+        ],
+        "x-caplo-scopes": [
+          "drafts:write"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_private": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/drafts/{id}": {
+      "get": {
+        "operationId": "getDraft",
+        "summary": "Get draft",
+        "tags": [
+          "Drafts"
+        ],
+        "x-caplo-scopes": [
+          "drafts:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDraft",
+        "summary": "Delete draft",
+        "description": "Discard an open draft and every change in it, for example one a run opened and then found nothing to change in. Only the draft's owner can delete it. Answers 409 for a published draft.",
+        "tags": [
+          "Drafts"
+        ],
+        "x-caplo-scopes": [
+          "drafts:write"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The draft is already published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diagrams": {
+      "get": {
+        "operationId": "listDiagrams",
+        "summary": "List diagrams",
+        "description": "Most recently changed first. Send `entity` for the diagrams that show that entity, for example to link an application page to its diagrams.",
+        "tags": [
+          "Diagrams"
+        ],
+        "x-caplo-scopes": [
+          "diagrams:read"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "`next_cursor` from the previous page. Send the same filters with it. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_total",
+            "description": "true: also return `total`, the number of rows that match the filters over all pages. Counting takes extra time on large lists, so ask once, on the first page.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Rows per page, 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity",
+            "description": "Only diagrams that show this entity, as a shape or inside a BPMN, Mermaid or document card. Reads main: not combined with Caplo-Draft-Id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "description": "Name substring.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List diagrams",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "is_private": {
+                            "type": "boolean",
+                            "description": "True for a Personal diagram, which only its owner sees."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "Absolute URL of the diagram in Caplo."
+                          }
+                        },
+                        "required": [
+                          "description",
+                          "id",
+                          "is_private",
+                          "name",
+                          "updated_at",
+                          "url"
+                        ]
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "True when another page follows."
+                    },
+                    "next_cursor": {
+                      "description": "Pass as `cursor` for the next page. Null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "description": "Rows that match the filters over all pages. Only with `include_total=true`.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diagrams/{id}/image.png": {
+      "get": {
+        "operationId": "getDiagramImage",
+        "summary": "Diagram image (PNG)",
+        "description": "The saved diagram. Without width or height: the cached image, with an ETag (send If-None-Match for 304). width and height (up to 2400) render it to fit that box. Answers 404 for a deleted diagram.",
+        "tags": [
+          "Diagrams"
+        ],
+        "x-caplo-scopes": [
+          "diagrams:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "schema": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 2400
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "schema": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 2400
+            }
+          },
+          {
+            "in": "header",
+            "name": "Caplo-Draft-Id",
+            "description": "Read as seen in this draft (needs the `drafts:read` scope). Omit to read main.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG image",
+            "headers": {
+              "Caplo-Draft-Id": {
+                "description": "The draft this response was read from or written to. Absent on main.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (matching If-None-Match)"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks a scope or permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this API key (600 a minute). Wait for Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

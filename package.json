@@ -1,0 +1,53 @@
+{
+    "name": "@caplo-ai/cli",
+    "version": "0.1.0",
+    "description": "Command line for Caplo (caplo.ai), the enterprise architecture repository: entities, relations, documents, BPMN, drafts and diagram images.",
+    "keywords": [
+        "caplo",
+        "enterprise-architecture",
+        "archimate",
+        "cli"
+    ],
+    "homepage": "https://caplo.ai",
+    "bugs": "https://github.com/CaploOrg/caplo-cli/issues",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/CaploOrg/caplo-cli.git"
+    },
+    "license": "Apache-2.0",
+    "author": "Caplo",
+    "type": "module",
+    "bin": {
+        "caplo": "dist/cli.js"
+    },
+    "files": [
+        "dist"
+    ],
+    "engines": {
+        "node": ">=22.12"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "scripts": {
+        "build": "node scripts/build.ts",
+        "dev": "node src/cli.ts",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "generate": "node scripts/spec.ts generate",
+        "prepack": "npm run build",
+        "spec:check": "node scripts/spec.ts check",
+        "spec:update": "node scripts/spec.ts update",
+        "test": "node --test \"test/**/*.test.ts\"",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "commander": "^15.1.0"
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.8",
+        "ajv": "^8.21.0",
+        "prettier": "^3.10.3",
+        "typescript": "^7.1.2"
+    }
+}

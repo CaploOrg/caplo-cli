@@ -1,0 +1,15 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Dependencies, build output and logs
+node_modules/
+dist/
+*.tgz
+*.log
+
+# Local settings and secrets
+.env
+.env.*
