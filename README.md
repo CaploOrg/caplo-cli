@@ -140,6 +140,55 @@ What a key may not see, such as someone's personal draft, is reported as not fou
       CAPLO_AI_API_KEY: ${{ secrets.CAPLO_AI_API_KEY }}
 ```
 
+## From JavaScript or TypeScript
+
+The client behind the commands can be imported, for a sync script that does more than a pipeline of commands. It
+waits for the rate limit and follows pages in the same way. It is an ES module, with types.
+
+```bash
+npm install @caplo-ai/cli
+```
+
+```ts
+import { CaploClient, createAll, readCredentials } from '@caplo-ai/cli';
+
+// CAPLO_AI_API_KEY, or the key that `caplo login` saved.
+const caplo = new CaploClient({ ...readCredentials(), notify: console.error });
+
+const { data: applications } = await caplo.allPages('listEntities', {
+    query: [['type', 'application']],
+});
+console.log(applications.map(({ id, name }) => `${id} ${name}`));
+
+const draft = await caplo.json('createDraft', { body: { name: 'CMDB sync' } });
+const { counts, failure } = await createAll(
+    caplo,
+    'entities',
+    [{ type: 'application', name: 'CRM', properties: { description: 'Customer system' } }],
+    'merge',
+    { draft: draft.id }
+);
+if (failure) throw failure;
+if (counts.error > 0) throw new Error(`${counts.error} entities failed`);
+console.log(`Review it at ${draft.url}`);
+```
+
+| Call                        | For                                                               |
+| --------------------------- | ----------------------------------------------------------------- |
+| `json(operation, options)`  | One request that answers with data                                |
+| `allPages(list, options)`   | Every row of a list                                               |
+| `run(operation, options)`   | A delete, which answers nothing                                   |
+| `bytes(operation, options)` | The PNG of a diagram                                              |
+| `createAll(client, key, …)` | Any number of `'entities'` or `'relations'`, sent in calls of 100 |
+
+- Operations have the names of the [API document](https://app.caplo.ai/api/v1/openapi.json), and their options
+  and answers are typed from it. `Entity`, `Relation`, `RequestBodies['createEntities']` and
+  `Responses['getMe']` are such types.
+- A write takes `draft: id` or `main: true`. As with the commands, there is no default.
+- When the API refuses a request, an `ApiError` is thrown with its `status` and `body.code`. `createAll` returns
+  it as `failure`, next to the results of the calls before it.
+- Only what `@caplo-ai/cli` itself exports is meant for use. Before 1.0, a minor version can change it.
+
 ## Development
 
 Needs Node.js 22.18 or later, which runs TypeScript directly.
@@ -151,10 +200,11 @@ npm run dev -- entities list
 ```
 
 - `spec/openapi.json` is a copy of the [live API document](https://app.caplo.ai/api/v1/openapi.json).
-  `src/generated/operations.ts` is generated from it, and the tests hold every request to it.
+  `src/generated` is generated from it, and the tests hold every request to it.
 - `npm run spec:check` fails when the live API has moved on; a workflow runs it every night. Fetch the
   new document with `npm run spec:update`. The type check and tests then point at what is missing.
-- The commands are in `src/program.ts`, the flags for query parameters in `src/flags.ts`.
+- The commands are in `src/program.ts`, the flags for query parameters in `src/flags.ts`. What a script can
+  import is in `src/index.ts`.
 
 ### Releasing
 

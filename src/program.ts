@@ -1,7 +1,13 @@
 import { Command, Option } from 'commander';
 
-import { type BatchResponse, createAll } from './batch.ts';
-import { type CallOptions, CaploClient, type Page } from './client.ts';
+import {
+    type BatchItem,
+    type BatchKey,
+    type BatchResponse,
+    createAll,
+    type OnExisting,
+} from './batch.ts';
+import { CaploClient, type ListOperationId, type OperationWith, type Page } from './client.ts';
 import {
     checkApiKey,
     configFile,
@@ -19,6 +25,7 @@ import {
     repeatable,
 } from './flags.ts';
 import { type Operation, type OperationId, operations } from './generated/operations.ts';
+import type { RequestBodies } from './generated/types.ts';
 import {
     type JsonObject,
     parseEndpoint,
@@ -64,7 +71,7 @@ function createClient(): CaploClient {
 }
 
 /** " in draft <id>", for the messages about a write. */
-function where({ draft }: CallOptions): string {
+function where({ draft }: { draft?: string }): string {
     return draft ? ` in draft ${draft}` : '';
 }
 
@@ -141,7 +148,7 @@ Exit codes:
     /** A list with pages. */
     const listCommand = (
         parent: Command,
-        operationId: OperationId,
+        operationId: ListOperationId,
         description: string,
         columns: Array<Column<Row>>,
         own: Option[] = []
@@ -152,9 +159,9 @@ Exit codes:
             const options = callOptions(operationId, flags);
             options.query?.push(...propertyFilters(flags.property as string[] | undefined));
             const client = createClient();
-            const page = flags.all
-                ? await client.allPages<Row>(operationId, options)
-                : await client.json<Page<Row>>(operationId, options);
+            const page: Page<Row> = flags.all
+                ? await client.allPages(operationId, options)
+                : await client.json(operationId, options);
             if (flags.json) {
                 printJson(page);
                 return;
@@ -170,20 +177,20 @@ Exit codes:
 
     const getCommand = (
         parent: Command,
-        operationId: OperationId,
+        operationId: 'getDraft' | 'getEntity' | 'getRelation',
         description: string,
         idName: string
     ): Command =>
         operationCommand(parent, 'get', operationId, description, { idName }).action(
             async (id: string, flags: Flags) => {
                 const options = callOptions(operationId, flags, id);
-                printResult(await createClient().json<Row>(operationId, options), flags);
+                printResult(await createClient().json(operationId, options), flags);
             }
         );
 
     const deleteCommand = (
         parent: Command,
-        operationId: OperationId,
+        operationId: OperationWith<'none'>,
         description: string,
         noun: string,
         idName: string
@@ -198,7 +205,7 @@ Exit codes:
 
     const updateCommand = (
         parent: Command,
-        operationId: OperationId,
+        operationId: 'updateEntity' | 'updateRelation',
         description: string,
         idName: string
     ): Command =>
@@ -234,13 +241,13 @@ Exit codes:
                     );
                 }
             }
-            printResult(await createClient().json<Row>(operationId, { ...options, body }), flags);
+            printResult(await createClient().json(operationId, { ...options, body }), flags);
         });
 
     /** One item from flags, or any number from a file. */
     const createCommand = (
         parent: Command,
-        key: 'entities' | 'relations',
+        key: BatchKey,
         description: string,
         itemOptions: Option[],
         itemOf: (flags: Flags) => JsonObject
@@ -283,8 +290,9 @@ Exit codes:
             const { failure, ...response } = await createAll(
                 createClient(),
                 key,
-                items,
-                onExisting,
+                // The API checks what a file holds, and names every problem.
+                items as Array<BatchItem<BatchKey>>,
+                onExisting as OnExisting | undefined,
                 options
             );
             if (failure === undefined) {
@@ -317,10 +325,7 @@ The key is saved in ${configFile()}, readable by you only.`
                     ? await askSecret(`API key for ${url} (hidden): `)
                     : await readText('-')
             );
-            const me = await new CaploClient({ apiKey, notify: note, url }).json<{
-                api_key: { name: string };
-                workspace: { id: string; name: string | null };
-            }>('getMe');
+            const me = await new CaploClient({ apiKey, notify: note, url }).json('getMe');
             const file = saveLogin({ apiKey, url });
             note(
                 `Logged in to workspace ${me.workspace.name ?? me.workspace.id} with key "${me.api_key.name}".`
@@ -349,7 +354,7 @@ The key is saved in ${configFile()}, readable by you only.`
         'Show the workspace, team and scopes of the API key'
     ).action(async (flags: Flags) => {
         const { source, url } = readCredentials();
-        const me = await createClient().json<Row>('getMe');
+        const me = await createClient().json('getMe');
         if (flags.json) {
             printJson(me);
             return;
@@ -459,10 +464,7 @@ The key is saved in ${configFile()}, readable by you only.`
     }).action(async (id: string, flags: Flags) => {
         refuseJsonWithFile(flags);
         const options = callOptions('getEntityDocument', flags, id);
-        const document = await createClient().json<{ markdown: string }>(
-            'getEntityDocument',
-            options
-        );
+        const document = await createClient().json('getEntityDocument', options);
         if (flags.json) {
             printJson(document);
         } else {
@@ -488,11 +490,8 @@ The key is saved in ${configFile()}, readable by you only.`
         const options = callOptions('putEntityDocument', flags, id);
         const expectedVersion = parseVersion(flags.expectedVersion as string | undefined);
         const markdown = await readText(flags.file as string);
-        const body = definedOnly({ expected_version: expectedVersion, markdown });
-        printResult(
-            await createClient().json<Row>('putEntityDocument', { ...options, body }),
-            flags
-        );
+        const body = { expected_version: expectedVersion, markdown };
+        printResult(await createClient().json('putEntityDocument', { ...options, body }), flags);
     });
     deleteCommand(
         documents,
@@ -516,10 +515,7 @@ The key is saved in ${configFile()}, readable by you only.`
         .action(async (id: string, flags: Flags) => {
             refuseJsonWithFile(flags);
             const options = callOptions('getEntityBpmn', flags, id);
-            const diagram = await createClient().json<{ entity_bindings: unknown[]; xml: string }>(
-                'getEntityBpmn',
-                options
-            );
+            const diagram = await createClient().json('getEntityBpmn', options);
             if (flags.json) {
                 printJson(diagram);
                 return;
@@ -553,11 +549,8 @@ The key is saved in ${configFile()}, readable by you only.`
         }
     ).action(async (id: string, flags: Flags) => {
         const options = callOptions('putEntityBpmn', flags, id);
-        const body = await bpmnBody(flags);
-        const saved = await createClient().json<{ entity_bindings: unknown[] }>('putEntityBpmn', {
-            ...options,
-            body,
-        });
+        const body = (await bpmnBody(flags)) as RequestBodies['putEntityBpmn'];
+        const saved = await createClient().json('putEntityBpmn', { ...options, body });
         if (flags.json) {
             printJson(saved);
         } else {
@@ -593,8 +586,8 @@ The key is saved in ${configFile()}, readable by you only.`
         ],
     }).action(async (flags: Flags) => {
         const { description, name, private: isPrivate } = flags;
-        const body = definedOnly({ description, is_private: isPrivate, name });
-        printResult(await createClient().json<Row>('createDraft', { body }), flags);
+        const body = { description, is_private: isPrivate, name } as RequestBodies['createDraft'];
+        printResult(await createClient().json('createDraft', { body }), flags);
     });
     operationCommand(
         drafts,
@@ -611,7 +604,7 @@ The key is saved in ${configFile()}, readable by you only.`
         }
         const client = createClient();
         if (!flags.yes) {
-            const { name } = await client.json<{ name: string }>('getDraft', { id });
+            const { name } = await client.json('getDraft', { id });
             await confirm(`Discard draft ${JSON.stringify(name)} and every change in it?`);
         }
         await client.run('deleteDraft', { id });
@@ -646,7 +639,7 @@ The key is saved in ${configFile()}, readable by you only.`
 
     const typesCommand = (
         name: string,
-        operationId: OperationId,
+        operationId: 'listEntityTypes' | 'listRelationTypes',
         noun: string,
         own: Column<Row>
     ): Command =>
@@ -657,7 +650,7 @@ The key is saved in ${configFile()}, readable by you only.`
             `List the ${noun} of the workspace. --json shows how to write each property.`
         ).action(async (flags: Flags) => {
             const options = callOptions(operationId, flags);
-            const types = await createClient().json<{ data: Row[] }>(operationId, options);
+            const types = await createClient().json(operationId, options);
             if (flags.json) {
                 printJson(types);
                 return;
@@ -699,13 +692,13 @@ function definedOnly(body: JsonObject): JsonObject {
 }
 
 /** Prints what a batch did, and makes the command fail when an item did. */
-function reportBatch(response: BatchResponse, flags: Flags, options: CallOptions): void {
+function reportBatch(response: BatchResponse, flags: Flags, options: { draft?: string }): void {
     const { counts, results } = response;
     if (flags.json) {
         printJson(response);
     } else {
         if (results.length > 0) {
-            printTable(results as unknown as Row[], BATCH_COLUMNS);
+            printTable(results, BATCH_COLUMNS);
         }
         note(
             `${counts.created} created, ${counts.updated} updated, ${counts.existing} existing, ${counts.error} failed${where(options)}`

@@ -11,22 +11,30 @@ import { isDeepStrictEqual } from 'node:util';
 
 const LIVE_SPEC_URL = 'https://app.caplo.ai/api/v1/openapi.json';
 const SPEC_FILE = new URL('../spec/openapi.json', import.meta.url);
-const GENERATED_FILE = new URL('../src/generated/operations.ts', import.meta.url);
+const OPERATIONS_FILE = new URL('../src/generated/operations.ts', import.meta.url);
+const TYPES_FILE = new URL('../src/generated/types.ts', import.meta.url);
 
 interface JsonSchema {
+    $ref?: string;
+    additionalProperties?: boolean | JsonSchema;
     anyOf?: JsonSchema[];
+    description?: string;
     enum?: string[];
+    items?: JsonSchema;
+    properties?: Record<string, JsonSchema>;
+    required?: string[];
     type?: string | string[];
 }
 
 interface SpecOperation {
     operationId: string;
     parameters?: Array<{ in: string; name: string; schema: JsonSchema }>;
-    responses: Record<string, { content?: Record<string, unknown> }>;
+    requestBody?: { content: Record<string, { schema: JsonSchema }> };
+    responses: Record<string, { content?: Record<string, { schema: JsonSchema }> }>;
 }
 
 export interface Spec {
-    components: { schemas: Record<string, unknown> };
+    components: { schemas: Record<string, JsonSchema> };
     paths: Record<string, Record<string, SpecOperation>>;
 }
 
@@ -34,9 +42,14 @@ export function readSpec(): Spec {
     return JSON.parse(readFileSync(SPEC_FILE, 'utf8')) as Spec;
 }
 
-function responseKind(operation: SpecOperation): 'json' | 'none' | 'png' {
+/** What an operation answers when it succeeds, by media type. */
+function successContent(operation: SpecOperation): Record<string, { schema: JsonSchema }> {
     const success = Object.entries(operation.responses).find(([status]) => status.startsWith('2'));
-    const types = Object.keys(success?.[1].content ?? {});
+    return success?.[1].content ?? {};
+}
+
+function responseKind(operation: SpecOperation): 'json' | 'none' | 'png' {
+    const types = Object.keys(successContent(operation));
     if (types.length === 0) {
         return 'none';
     }
@@ -108,6 +121,139 @@ export type OperationId = keyof typeof operations;
 `;
 }
 
+/** Keywords that say which values are valid, but not of what type they are. */
+const UNTYPED_KEYWORDS = new Set([
+    'default',
+    'description',
+    'exclusiveMinimum',
+    'format',
+    'maxItems',
+    'maxLength',
+    'maximum',
+    'minItems',
+    'minLength',
+    'minimum',
+    'pattern',
+    'propertyNames',
+]);
+const TYPED_KEYWORDS = new Set([
+    '$ref',
+    'additionalProperties',
+    'anyOf',
+    'enum',
+    'items',
+    'properties',
+    'required',
+    'type',
+]);
+
+/** A schema as a TypeScript type. Fails on what it does not know, rather than being wrong. */
+function typeOf(schema: JsonSchema, indent = ''): string {
+    for (const keyword of Object.keys(schema)) {
+        if (!TYPED_KEYWORDS.has(keyword) && !UNTYPED_KEYWORDS.has(keyword)) {
+            throw new Error(`Can't write a schema with "${keyword}" as a type`);
+        }
+    }
+    if (schema.$ref !== undefined) {
+        return schema.$ref.replace('#/components/schemas/', '');
+    }
+    if (schema.anyOf) {
+        return schema.anyOf.map(branch => typeOf(branch, indent)).join(' | ');
+    }
+    if (schema.enum) {
+        return schema.enum.map(value => JSON.stringify(value)).join(' | ');
+    }
+    if (schema.type === undefined) {
+        return 'unknown';
+    }
+    return [schema.type]
+        .flat()
+        .map(type => {
+            switch (type) {
+                case 'array':
+                    return `Array<${typeOf(schema.items ?? {}, indent)}>`;
+                case 'boolean':
+                case 'null':
+                case 'string':
+                    return type;
+                case 'integer':
+                case 'number':
+                    return 'number';
+                case 'object':
+                    return objectType(schema, indent);
+                default:
+                    throw new Error(`Can't write the schema type "${type}" as a type`);
+            }
+        })
+        .join(' | ');
+}
+
+function objectType(schema: JsonSchema, indent: string): string {
+    const { additionalProperties, properties, required = [] } = schema;
+    const others = typeof additionalProperties === 'object' ? additionalProperties : undefined;
+    if (!properties) {
+        return `Record<string, ${typeOf(others ?? {}, indent)}>`;
+    }
+    if (others) {
+        throw new Error("Can't write an object with both named and other properties as a type");
+    }
+    const inner = `${indent}    `;
+    const fields = Object.entries(properties).map(([name, property]) => {
+        const key = /^[a-z_]\w*$/i.test(name) ? name : JSON.stringify(name);
+        const optional = required.includes(name) ? '' : '?';
+        return `${comment(property, inner)}${inner}${key}${optional}: ${typeOf(property, inner)};\n`;
+    });
+    return `{\n${fields.join('')}${indent}}`;
+}
+
+function comment({ description }: JsonSchema, indent = ''): string {
+    if (!description) {
+        return '';
+    }
+    const lines = description.replaceAll('*/', '*\\/').split('\n');
+    return lines.length === 1
+        ? `${indent}/** ${lines[0]} */\n`
+        : `${indent}/**\n${lines.map(line => `${indent} * ${line}`.trimEnd()).join('\n')}\n${indent} */\n`;
+}
+
+/** The types of what the API takes and answers, as TypeScript source. */
+export function generateTypes(spec: Spec): string {
+    const bodies: Record<string, JsonSchema> = {};
+    const responses: Record<string, JsonSchema> = {};
+    for (const operation of Object.values(spec.paths).flatMap(methods => Object.values(methods))) {
+        const body = operation.requestBody?.content['application/json'];
+        if (body) {
+            bodies[operation.operationId] = body.schema;
+        }
+        const response = successContent(operation)['application/json'];
+        if (response) {
+            responses[operation.operationId] = response.schema;
+        }
+    }
+    const byOperation = (properties: Record<string, JsonSchema>): JsonSchema => ({
+        properties,
+        required: Object.keys(properties),
+        type: 'object',
+    });
+    const types: Record<string, JsonSchema> = {
+        ...spec.components.schemas,
+        RequestBodies: {
+            description: 'What each operation takes as its body. The others take none.',
+            ...byOperation(bodies),
+        },
+        Responses: {
+            description: 'What each operation answers. The others answer no JSON.',
+            ...byOperation(responses),
+        },
+    };
+    return [
+        '// Generated from spec/openapi.json by `npm run generate`. Do not edit.\n',
+        ...Object.entries(types).map(
+            ([name, schema]) => `${comment(schema)}export type ${name} = ${typeOf(schema)};\n`
+        ),
+    ].join('\n');
+}
+
 /** Names of the operations and components that differ between two documents. */
 export function specDifferences(saved: Spec, live: Spec): string[] {
     const flatten = (spec: Spec): Record<string, unknown> =>
@@ -164,7 +310,8 @@ async function main(command: string | undefined): Promise<void> {
     } else if (command !== 'generate') {
         throw new Error('Usage: node scripts/spec.ts <update|generate|check>');
     }
-    writeFileSync(GENERATED_FILE, generateOperations(readSpec()));
+    writeFileSync(OPERATIONS_FILE, generateOperations(readSpec()));
+    writeFileSync(TYPES_FILE, generateTypes(readSpec()));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
