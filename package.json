@@ -1,6 +1,6 @@
 {
     "name": "@caplo-ai/cli",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Command line for Caplo (caplo.ai), the enterprise architecture repository: entities, relations, documents, BPMN, drafts and diagram images.",
     "keywords": [
         "caplo",
@@ -19,6 +19,13 @@
     "type": "module",
     "bin": {
         "caplo": "dist/cli.js"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
     },
     "files": [
         "dist"

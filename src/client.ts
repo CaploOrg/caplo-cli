@@ -28,10 +28,11 @@ export interface Page<T> {
     total?: number;
 }
 
-interface ClientOptions {
+export interface ClientOptions {
     apiKey: string;
     /** Told about waits, so a paused command does not look stuck. */
     notify: (message: string) => void;
+    /** Address of Caplo, such as https://app.caplo.ai. */
     url: string;
 }
 

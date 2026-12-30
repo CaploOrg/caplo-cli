@@ -10,6 +10,20 @@ relations, documents, BPMN, drafts and diagram images. It covers every operation
 Publishing a draft, drawing diagrams, reports and pages are not part of that API. Those happen in
 Caplo, or through its [MCP server](https://docs.caplo.ai/docs/mcp-connections).
 
+## Contents
+
+- [Install](#install)
+- [Log in](#log-in)
+- [Commands](#commands)
+    - [Where changes go](#where-changes-go)
+    - [Many at once](#many-at-once)
+    - [Reading everything, or only what changed](#reading-everything-or-only-what-changed)
+    - [Documents and BPMN](#documents-and-bpmn)
+- [In scripts](#in-scripts)
+- [From JavaScript or TypeScript](#from-javascript-or-typescript)
+- [Development](#development)
+- [License](#license)
+
 ## Install
 
 Needs Node.js 22.12 or later.
@@ -135,10 +149,54 @@ The links between a BPMN diagram and entities are not in its XML, and saving rep
 What a key may not see, such as someone's personal draft, is reported as not found, with `1`.
 
 ```yaml
-- run: npx --yes @caplo-ai/cli@0.2 entities create --main --file entities.json --on-existing merge
+- run: npx --yes @caplo-ai/cli@latest entities create --main --file entities.json --on-existing merge
   env:
       CAPLO_AI_API_KEY: ${{ secrets.CAPLO_AI_API_KEY }}
 ```
+
+## From JavaScript or TypeScript
+
+For a sync script that does more than a pipeline of commands, import the client. It has a typed method for every
+operation of the API, and waits for the rate limit as the commands do.
+
+```bash
+npm install @caplo-ai/cli
+```
+
+```ts
+import { CaploClient, readCredentials } from '@caplo-ai/cli';
+
+// CAPLO_AI_API_KEY, or the key that `caplo login` saved.
+const caplo = new CaploClient({ ...readCredentials(), notify: console.error });
+
+const { data: applications } = await caplo.listEntities({ type: 'application', all: true });
+console.log(applications.map(({ id, name }) => `${id} ${name}`));
+
+const draft = await caplo.createDraft({ name: 'CMDB sync' });
+const { counts } = await caplo.createEntities({
+    draft: draft.id,
+    entities: [
+        { type: 'application', name: 'CRM', properties: { description: 'Customer system' } },
+        { type: 'application', name: 'ERP' },
+    ],
+    on_existing: 'merge',
+});
+if (counts.error > 0) {
+    throw new Error(`${counts.error} entities failed`);
+}
+console.log(`Review it at ${draft.url}`);
+```
+
+- A method takes one object, with the names of the [API document](https://app.caplo.ai/api/v1/openapi.json):
+  the `id`, the filters and the fields of the body.
+- A write takes `draft: id` or `main: true`. As with the commands, there is no default.
+- A list answers one page. With `all: true` it follows the pages to the end.
+- `createEntities` and `createRelations` take any number of items and send them in calls of 100. An item that is
+  refused does not throw: check `counts.error`.
+- When the API refuses a request, an `ApiError` is thrown with its `status` and `body.code`. When that happens
+  halfway a large create, the earlier calls are done. Sending the same items again is safe.
+- Types such as `Entity`, `Params['createEntities']` and `Responses['getMe']` can be imported too.
+- Only what `@caplo-ai/cli` itself exports is meant for use. Before 1.0, a minor version can change it.
 
 ## Development
 
@@ -151,10 +209,11 @@ npm run dev -- entities list
 ```
 
 - `spec/openapi.json` is a copy of the [live API document](https://app.caplo.ai/api/v1/openapi.json).
-  `src/generated/operations.ts` is generated from it, and the tests hold every request to it.
+  `src/generated` is generated from it, and the tests hold every request to it.
 - `npm run spec:check` fails when the live API has moved on; a workflow runs it every night. Fetch the
   new document with `npm run spec:update`. The type check and tests then point at what is missing.
-- The commands are in `src/program.ts`, the flags for query parameters in `src/flags.ts`.
+- The commands are in `src/program.ts`, the flags for query parameters in `src/flags.ts`. What a script can
+  import is in `src/index.ts`.
 
 ### Releasing
 
@@ -163,13 +222,7 @@ npm version <patch|minor|major>
 git push --follow-tags
 ```
 
-The release workflow tests the tag and publishes it to npm through
-[trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token. An owner of the npm package
-sets that up once, right before a release: npm drops a new setup that has not published within 2 days.
-
-```bash
-npm trust github @caplo-ai/cli --file release.yml --repo CaploOrg/caplo-cli --env npm --allow-publish
-```
+The release workflow tests the tag and publishes it to npm.
 
 ## License
 
