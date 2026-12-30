@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { generateOperations, generateTypes, readSpec, specDifferences } from '../scripts/spec.ts';
+import {
+    generateMethods,
+    generateOperations,
+    generateTypes,
+    readSpec,
+    specDifferences,
+} from '../scripts/spec.ts';
 import { type OperationId, operations } from '../src/generated/operations.ts';
 import { buildProgram } from '../src/program.ts';
 
@@ -10,6 +16,7 @@ test('the generated files match the saved spec', () => {
     for (const [name, content] of [
         ['operations.ts', generateOperations(readSpec())],
         ['types.ts', generateTypes(readSpec())],
+        ['methods.ts', generateMethods(readSpec())],
     ] as const) {
         const file = new URL(`../src/generated/${name}`, import.meta.url);
         assert.equal(
@@ -33,6 +40,13 @@ test('every operation of the API has a command', () => {
     const covered = new Set<OperationId>();
     buildProgram(covered);
     assert.deepEqual([...covered].sort(), Object.keys(operations).sort());
+});
+
+test('a method never takes two things with the same name', () => {
+    const spec = readSpec();
+    const body = spec.paths['/entities/{id}']!.patch!.requestBody!.content['application/json']!;
+    body.schema.properties!.draft = { type: 'string' };
+    assert.throws(() => generateTypes(spec), /updateEntity takes two things with the same name/);
 });
 
 test('the comparison names what was added, removed and changed', () => {

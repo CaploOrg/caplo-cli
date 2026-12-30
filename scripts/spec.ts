@@ -13,6 +13,7 @@ const LIVE_SPEC_URL = 'https://app.caplo.ai/api/v1/openapi.json';
 const SPEC_FILE = new URL('../spec/openapi.json', import.meta.url);
 const OPERATIONS_FILE = new URL('../src/generated/operations.ts', import.meta.url);
 const TYPES_FILE = new URL('../src/generated/types.ts', import.meta.url);
+const METHODS_FILE = new URL('../src/generated/methods.ts', import.meta.url);
 
 interface JsonSchema {
     $ref?: string;
@@ -27,10 +28,18 @@ interface JsonSchema {
 }
 
 interface SpecOperation {
+    description?: string;
     operationId: string;
-    parameters?: Array<{ in: string; name: string; schema: JsonSchema }>;
+    parameters?: Array<{
+        description?: string;
+        in: string;
+        name: string;
+        required?: boolean;
+        schema: JsonSchema;
+    }>;
     requestBody?: { content: Record<string, { schema: JsonSchema }> };
     responses: Record<string, { content?: Record<string, { schema: JsonSchema }> }>;
+    summary?: string;
 }
 
 export interface Spec {
@@ -64,6 +73,22 @@ function responseKind(operation: SpecOperation): 'json' | 'none' | 'png' {
     );
 }
 
+function isFlag(schema: JsonSchema): boolean {
+    return isDeepStrictEqual(schema.enum, ['true', 'false']);
+}
+
+/** Whether an operation reads through a draft, writes to a draft or main, or does neither. */
+function draftUse(operation: SpecOperation): 'none' | 'read' | 'write' {
+    const headers = (operation.parameters ?? [])
+        .filter(parameter => parameter.in === 'header')
+        .map(({ name }) => name);
+    return headers.includes('Caplo-Write-Target')
+        ? 'write'
+        : headers.includes('Caplo-Draft-Id')
+          ? 'read'
+          : 'none';
+}
+
 /** The table of operations the client calls, as TypeScript source. */
 export function generateOperations(spec: Spec): string {
     const operations: Record<string, unknown> = {};
@@ -76,14 +101,13 @@ export function generateOperations(spec: Spec): string {
             if (unknownPath.length > 0) {
                 throw new Error(`${operation.operationId} has path parameters besides {id}`);
             }
-            const headers = names('header');
             const query = parameters
                 .filter(parameter => parameter.in === 'query')
                 .map(({ name, schema }) => ({
                     name,
                     kind: schema.anyOf?.some(branch => branch.type === 'array')
                         ? 'list'
-                        : isDeepStrictEqual(schema.enum, ['true', 'false'])
+                        : isFlag(schema)
                           ? 'flag'
                           : 'value',
                 }));
@@ -91,11 +115,7 @@ export function generateOperations(spec: Spec): string {
                 method: method.toUpperCase(),
                 path,
                 query,
-                draft: headers.includes('Caplo-Write-Target')
-                    ? 'write'
-                    : headers.includes('Caplo-Draft-Id')
-                      ? 'read'
-                      : 'none',
+                draft: draftUse(operation),
                 response: responseKind(operation),
             };
         }
@@ -216,42 +236,146 @@ function comment({ description }: JsonSchema, indent = ''): string {
         : `${indent}/**\n${lines.map(line => `${indent} * ${line}`.trimEnd()).join('\n')}\n${indent} */\n`;
 }
 
+/** Take `property.<key>` as a filter, which the document only says in words. */
+const FILTER_BY_PROPERTY = ['listEntities', 'listRelations'];
+/** Take 100 items in one call. The client sends more than that in several. */
+const IN_BATCHES = ['createEntities', 'createRelations'];
+
+/** Everything one method takes, as one object: id, target, query parameters and body. */
+function paramsOf(operation: SpecOperation): { optional: boolean; type: string } | undefined {
+    const { operationId, parameters = [] } = operation;
+    const body = operation.requestBody?.content['application/json']?.schema;
+    const path = parameters.filter(parameter => parameter.in === 'path');
+    const query = parameters.filter(parameter => parameter.in === 'query');
+    const draft = draftUse(operation);
+    if (body && query.length > 0) {
+        throw new Error(`${operationId} has query parameters next to a body`);
+    }
+
+    const fields: Array<[name: string, schema: JsonSchema]> = [];
+    for (const { name, schema } of path) {
+        fields.push([name, schema]);
+    }
+    if (draft === 'read') {
+        fields.push(['draft', { description: 'Read as seen in this draft.', type: 'string' }]);
+    }
+    if (query.some(({ name }) => name === 'cursor')) {
+        const description = 'Follow the pages to the end, and answer every row at once.';
+        fields.push(['all', { description, type: 'boolean' }]);
+    }
+    for (const { description, name, schema } of query) {
+        fields.push([name, { ...(isFlag(schema) ? { type: 'boolean' } : schema), description }]);
+    }
+    fields.push(...Object.entries(body?.properties ?? {}));
+
+    const names = fields.map(([name]) => name);
+    if (draft === 'write') {
+        names.push('draft', 'main');
+    }
+    if (new Set(names).size < names.length) {
+        throw new Error(`${operationId} takes two things with the same name: ${names.join(', ')}`);
+    }
+    if (names.length === 0) {
+        return undefined;
+    }
+    const required = [
+        ...path.map(({ name }) => name),
+        ...query.filter(parameter => parameter.required).map(({ name }) => name),
+        ...(body?.required ?? []),
+    ];
+    const parts = [objectType({ properties: Object.fromEntries(fields), required }, '    ')];
+    if (draft === 'write') {
+        parts.push('WriteTarget');
+    }
+    if (FILTER_BY_PROPERTY.includes(operationId)) {
+        parts.push('PropertyFilters');
+    }
+    return { optional: required.length === 0 && draft !== 'write', type: parts.join(' & ') };
+}
+
+function answerOf(operation: SpecOperation): string {
+    switch (responseKind(operation)) {
+        case 'json':
+            return typeOf(successContent(operation)['application/json']!.schema, '    ');
+        case 'none':
+            return 'void';
+        case 'png':
+            return 'Uint8Array';
+    }
+}
+
+function operationsOf(spec: Spec): SpecOperation[] {
+    return Object.values(spec.paths).flatMap(methods => Object.values(methods));
+}
+
 /** The types of what the API takes and answers, as TypeScript source. */
 export function generateTypes(spec: Spec): string {
-    const bodies: Record<string, JsonSchema> = {};
-    const responses: Record<string, JsonSchema> = {};
-    for (const operation of Object.values(spec.paths).flatMap(methods => Object.values(methods))) {
-        const body = operation.requestBody?.content['application/json'];
-        if (body) {
-            bodies[operation.operationId] = body.schema;
-        }
-        const response = successContent(operation)['application/json'];
-        if (response) {
-            responses[operation.operationId] = response.schema;
-        }
-    }
-    const byOperation = (properties: Record<string, JsonSchema>): JsonSchema => ({
-        properties,
-        required: Object.keys(properties),
-        type: 'object',
-    });
-    const types: Record<string, JsonSchema> = {
-        ...spec.components.schemas,
-        RequestBodies: {
-            description: 'What each operation takes as its body. The others take none.',
-            ...byOperation(bodies),
-        },
-        Responses: {
-            description: 'What each operation answers. The others answer no JSON.',
-            ...byOperation(responses),
-        },
+    const byOperation = (typeFor: (operation: SpecOperation) => string | undefined): string => {
+        const lines = operationsOf(spec).flatMap(operation => {
+            const type = typeFor(operation);
+            return type === undefined ? [] : [`    ${operation.operationId}: ${type};\n`];
+        });
+        return `{\n${lines.join('')}}`;
     };
     return [
         '// Generated from spec/openapi.json by `npm run generate`. Do not edit.\n',
-        ...Object.entries(types).map(
+        ...Object.entries(spec.components.schemas).map(
             ([name, schema]) => `${comment(schema)}export type ${name} = ${typeOf(schema)};\n`
         ),
+        `/** A draft that someone reviews and publishes in Caplo, or main. There is no default. */
+export type WriteTarget = { draft: string; main?: never } | { draft?: never; main: true };
+`,
+        `/** Only rows with exactly this text as the property, such as \`'property.owner': 'Sales'\`. */
+export type PropertyFilters = { [name: \`property.\${string}\`]: string };
+`,
+        `/** What the method of each operation takes. The others take nothing. */
+export type Params = ${byOperation(operation => paramsOf(operation)?.type)};
+`,
+        `/** What the method of each operation answers. */
+export type Responses = ${byOperation(answerOf)};
+`,
     ].join('\n');
+}
+
+/** A class with one method per operation, as TypeScript source. */
+export function generateMethods(spec: Spec): string {
+    const methods = operationsOf(spec).map(operation => {
+        const { description, operationId, summary } = operation;
+        const params = paramsOf(operation);
+        const about = [
+            summary,
+            description,
+            ...(IN_BATCHES.includes(operationId)
+                ? [
+                      'More than 100 are sent in several calls. When one fails, the earlier ones are done.',
+                  ]
+                : []),
+        ].filter(part => part !== undefined);
+        const argument = params
+            ? `params${params.optional ? '?' : ''}: Params['${operationId}']`
+            : '';
+        return `${comment({ description: about.join('\n\n') }, '    ')}    ${operationId}(${argument}): Promise<Responses['${operationId}']> {
+        return this.#call('${operationId}'${params ? ', params' : ''});
+    }
+`;
+    });
+    return `// Generated from spec/openapi.json by \`npm run generate\`. Do not edit.
+
+import type { OperationId } from './operations.ts';
+import type { Params, Responses } from './types.ts';
+
+/** Carries out an operation. It has to answer what \`Responses\` says. */
+export type Call = (operationId: OperationId, params?: object) => Promise<any>;
+
+export class Methods {
+    readonly #call: Call;
+
+    constructor(call: Call) {
+        this.#call = call;
+    }
+
+${methods.join('\n')}}
+`;
 }
 
 /** Names of the operations and components that differ between two documents. */
@@ -312,6 +436,7 @@ async function main(command: string | undefined): Promise<void> {
     }
     writeFileSync(OPERATIONS_FILE, generateOperations(readSpec()));
     writeFileSync(TYPES_FILE, generateTypes(readSpec()));
+    writeFileSync(METHODS_FILE, generateMethods(readSpec()));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
