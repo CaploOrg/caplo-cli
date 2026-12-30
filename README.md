@@ -135,7 +135,7 @@ The links between a BPMN diagram and entities are not in its XML, and saving rep
 What a key may not see, such as someone's personal draft, is reported as not found, with `1`.
 
 ```yaml
-- run: npx --yes @caplo-ai/cli@0.1 entities create --main --file entities.json --on-existing merge
+- run: npx --yes @caplo-ai/cli@0.2 entities create --main --file entities.json --on-existing merge
   env:
       CAPLO_AI_API_KEY: ${{ secrets.CAPLO_AI_API_KEY }}
 ```
