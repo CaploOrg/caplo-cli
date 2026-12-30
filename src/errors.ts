@@ -4,13 +4,19 @@ export class UsageError extends Error {}
 /** The command could not be carried out. Exits with 1. */
 export class CliError extends Error {}
 
+/** There is no API key that can be used. Exits with 3, like a key the API refuses. */
+export class KeyError extends CliError {}
+
+/** The code of an answer that did not come from the API, such as the page of a proxy. */
+export const UNEXPECTED_RESPONSE = 'unexpected_response';
+
 interface ApiErrorBody {
     code: string;
     message: string;
     details?: unknown[];
 }
 
-/** The API answered with an error status. Exits with 1. */
+/** The API answered with an error status. Exits with 3 for 401, 4 for 403, and 1 otherwise. */
 export class ApiError extends Error {
     readonly status: number;
     readonly body: ApiErrorBody;
@@ -72,5 +78,20 @@ export function describeError(error: unknown, json: boolean): string {
 }
 
 export function exitCodeOf(error: unknown): number {
-    return error instanceof UsageError ? 2 : 1;
+    if (error instanceof UsageError) {
+        return 2;
+    }
+    if (error instanceof KeyError) {
+        return 3;
+    }
+    // A proxy can answer 401 or 403 as well, which says nothing about the key.
+    if (error instanceof ApiError && error.body.code !== UNEXPECTED_RESPONSE) {
+        if (error.status === 401) {
+            return 3;
+        }
+        if (error.status === 403) {
+            return 4;
+        }
+    }
+    return 1;
 }

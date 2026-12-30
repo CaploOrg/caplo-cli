@@ -109,7 +109,12 @@ Environment:
   CAPLO_AI_API_KEY  API key to use instead of the saved one
   CAPLO_AI_URL      address of Caplo, https://app.caplo.ai by default
 
-Exit codes: 0 done, 1 failed (also when some items of a batch failed), 2 wrong usage.`
+Exit codes:
+  0  done
+  1  failed, also when some items of a batch failed
+  2  wrong usage
+  3  no API key, or one that is invalid, revoked or expired
+  4  the API key lacks a permission`
         );
 
     /** A command that calls one operation, with the flags that operation takes. */

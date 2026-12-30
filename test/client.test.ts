@@ -119,6 +119,19 @@ describe('errors', () => {
         assert.equal(result.stderr, 'Error: Forbidden (unexpected_response, HTTP 403)\n');
     });
 
+    test('a key the API refuses exits with 3, a missing permission with 4', async t => {
+        const run = async (status: number, code: string, args: string[]) => {
+            const api = await mockApi(t, failure(status, code));
+            return caplo(args, { env: { CAPLO_AI_URL: api.url } });
+        };
+        const write = ['entities', 'update', ENTITY, '--main', '--name', 'CRM'];
+        for (const args of [['whoami'], write, [...write, '--json']]) {
+            assert.equal((await run(401, 'auth_error', args)).code, 3);
+            assert.equal((await run(403, 'forbidden_error', args)).code, 4);
+            assert.equal((await run(404, 'not_found_error', args)).code, 1);
+        }
+    });
+
     test('an address nobody answers on is named', async () => {
         const result = await caplo(['drafts', 'create', '--name', 'x'], {
             env: { CAPLO_AI_URL: 'http://127.0.0.1:1' },
@@ -157,7 +170,7 @@ describe('login', () => {
 
         assert.equal((await caplo(['logout'], { env })).code, 0);
         const after = await caplo(['whoami'], { env });
-        assert.equal(after.code, 1);
+        assert.equal(after.code, 3);
         assert.match(after.stderr, /caplo login/);
     });
 
@@ -168,7 +181,7 @@ describe('login', () => {
             CAPLO_AI_URL: api.url,
             XDG_CONFIG_HOME: temporaryFolder(t),
         };
-        assert.equal((await caplo(['login'], { env, input: API_KEY })).code, 1);
+        assert.equal((await caplo(['login'], { env, input: API_KEY })).code, 3);
         assert.match((await caplo(['whoami'], { env })).stderr, /No API key/);
     });
 
@@ -178,7 +191,7 @@ describe('login', () => {
         const env = { CAPLO_AI_API_KEY: undefined, XDG_CONFIG_HOME: temporaryFolder(t) };
         await caplo(['login'], { env: { ...env, CAPLO_AI_URL: api.url }, input: API_KEY });
         const result = await caplo(['whoami'], { env: { ...env, CAPLO_AI_URL: other.url } });
-        assert.equal(result.code, 1);
+        assert.equal(result.code, 3);
         assert.match(result.stderr, /saved API key is for/);
         assert.equal(other.requests.length, 0);
     });
@@ -188,14 +201,14 @@ describe('login', () => {
         const result = await caplo(['whoami'], {
             env: { CAPLO_AI_API_KEY: undefined, CAPLO_AI_URL: api.url, CAPLO_API_KEY: API_KEY },
         });
-        assert.equal(result.code, 1);
+        assert.equal(result.code, 3);
         assert.match(result.stderr, /CAPLO_API_KEY is set, but this CLI does not read it/);
         assert.equal(api.requests.length, 0);
     });
 
     test('a wrong key, address or file is reported without repeating the key', async t => {
         const key = await caplo(['whoami'], { env: { CAPLO_AI_API_KEY: 'sk-secret' } });
-        assert.equal(key.code, 2);
+        assert.equal(key.code, 3);
         assert.ok(!key.stderr.includes('sk-secret'));
 
         const http = await caplo(['whoami'], { env: { CAPLO_AI_URL: 'http://caplo.example' } });
@@ -208,7 +221,7 @@ describe('login', () => {
         const file = join(env.XDG_CONFIG_HOME, 'caplo-ai', 'config.json');
         writeFileSync(file, `{"apiKey": "${API_KEY}"`);
         const damaged = await caplo(['whoami'], { env });
-        assert.equal(damaged.code, 1);
+        assert.equal(damaged.code, 3);
         assert.match(damaged.stderr, /damaged/);
         assert.ok(!damaged.stderr.includes(API_KEY));
     });
