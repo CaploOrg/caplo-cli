@@ -3,7 +3,7 @@
   "info": {
     "title": "Caplo Public REST API",
     "version": "1.0.0",
-    "description": "Workspace-scoped access to the Caplo repository: entities, relations, documents, Process BPMN diagrams and drafts, plus diagram lists and images. Authenticate with a Caplo API key (`Authorization: Bearer caplo_sk_...`); a key belongs to one workspace, which `GET /me` shows. Reads may send `Caplo-Draft-Id` to see a draft, which needs the `drafts:read` scope. Mutations send exactly one write target: `Caplo-Write-Target: main` or `Caplo-Draft-Id`; writing to a draft needs `drafts:write`. A response read from or written to a draft carries the `Caplo-Draft-Id` header. Publishing a draft stays in the Caplo UI. Each operation lists the API key scopes it always needs in `x-caplo-scopes`."
+    "description": "Workspace-scoped access to the Caplo repository: entities, relations, documents, Process BPMN diagrams and drafts, plus diagram lists and images. Authenticate with a Caplo API key (`Authorization: Bearer caplo_sk_...`); a key belongs to one workspace, which `GET /me` shows. Reads may send `Caplo-Draft-Id` to see a draft, which needs the `drafts:read` scope. Mutations send exactly one write target: `Caplo-Write-Target: main` or `Caplo-Draft-Id`; writing to a draft needs `drafts:write` and writing to main needs `main:write`. A response read from or written to a draft carries the `Caplo-Draft-Id` header. Publishing a draft stays in the Caplo UI. Each operation lists the API key scopes it always needs in `x-caplo-scopes`."
   },
   "servers": [
     {
@@ -1736,7 +1736,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2190,7 +2190,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2357,7 +2357,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2761,7 +2761,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -3349,7 +3349,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -3516,7 +3516,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -3788,7 +3788,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -3983,7 +3983,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -4229,7 +4229,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -4486,7 +4486,7 @@
           {
             "in": "header",
             "name": "Caplo-Write-Target",
-            "description": "Write straight to main. Send this or `Caplo-Draft-Id`.",
+            "description": "Write straight to main (needs the `main:write` scope). Send this or `Caplo-Draft-Id`.",
             "schema": {
               "type": "string",
               "enum": [

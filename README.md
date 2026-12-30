@@ -26,7 +26,8 @@ npx @caplo-ai/cli --help
 
 ## Log in
 
-A workspace admin creates a key in Caplo under **Settings → API keys**. A key belongs to one workspace.
+A workspace admin creates a key in Caplo under **Settings → API keys**. A key belongs to one workspace. Choose
+**Read, and write to drafts only** when someone should review every change in Caplo.
 
 ```bash
 caplo login
@@ -65,7 +66,8 @@ Add `--help` to any of them for its options.
 ### Where changes go
 
 Every change names its target: `--draft <id>` for a draft that someone reviews and publishes in Caplo, or
-`--main` to change the repository directly. There is no default.
+`--main` to change the repository directly. There is no default. `--main` needs a key with **Write** for
+**Live repository**, which **Read and write** includes; other keys get exit code `4`.
 
 ```bash
 draft=$(caplo drafts create --name "CMDB sync" --json | jq -r .id)
