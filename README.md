@@ -1,5 +1,8 @@
 # Caplo CLI
 
+[![npm](https://img.shields.io/npm/v/%40caplo-ai%2Fcli)](https://www.npmjs.com/package/@caplo-ai/cli)
+[![CI](https://github.com/CaploOrg/caplo-cli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CaploOrg/caplo-cli/actions/workflows/ci.yml?query=branch%3Amain)
+
 Work with your [Caplo](https://caplo.ai) workspace from a terminal, a script or a pipeline: entities,
 relations, documents, BPMN, drafts and diagram images. It covers every operation of the
 [public REST API](https://docs.caplo.ai/docs/integrations/public-rest-api).
