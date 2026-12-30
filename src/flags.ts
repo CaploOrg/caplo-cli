@@ -1,6 +1,6 @@
 import { type Command, Option } from 'commander';
 
-import type { CallParameters } from './client.ts';
+import type { CallOptions } from './client.ts';
 import { UsageError } from './errors.ts';
 import { type Operation, type OperationId, operations } from './generated/operations.ts';
 import { parseId, splitPair } from './input.ts';
@@ -104,11 +104,7 @@ export function addOperationFlags(command: Command, operationId: OperationId, ow
 }
 
 /** The request the flags stand for: query parameters and where to read or write. */
-export function callOptions<Id extends OperationId>(
-    operationId: Id,
-    flags: Flags,
-    id?: string
-): CallParameters<Id> {
+export function callOptions(operationId: OperationId, flags: Flags, id?: string): CallOptions {
     const operation: Operation = operations[operationId];
     if (operation.draft === 'write' && !flags.draft && !flags.main) {
         throw new UsageError('Choose where to write: --draft <id>, or --main.');
@@ -133,14 +129,11 @@ export function callOptions<Id extends OperationId>(
         ...(flags.draft === undefined ? {} : { draft: parseId(flags.draft as string) }),
         ...(flags.main ? { main: true } : {}),
         query,
-        // The commands have the flags and the argument that the operation calls for.
-    } as CallParameters<Id>;
+    };
 }
 
 /** `--property key=value` on a list, which the API takes as `property.<key>=<value>`. */
-export function propertyFilters(
-    pairs: string[] | undefined
-): Array<[name: `property.${string}`, value: string]> {
+export function propertyFilters(pairs: string[] | undefined): Array<[string, string]> {
     return (pairs ?? []).map(pair => {
         const [key, value] = splitPair(pair);
         return [`property.${key}`, value];
