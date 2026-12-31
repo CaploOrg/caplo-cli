@@ -1,10 +1,11 @@
-# Caplo CLI
+# Caplo CLI & SDK
 
 [![npm](https://img.shields.io/npm/v/%40caplo-ai%2Fcli)](https://www.npmjs.com/package/@caplo-ai/cli)
 [![CI](https://github.com/CaploOrg/caplo-cli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CaploOrg/caplo-cli/actions/workflows/ci.yml?query=branch%3Amain)
 
 Work with your [Caplo](https://caplo.ai) workspace from a terminal, a script or a pipeline: entities,
-relations, documents, BPMN, drafts and diagram images. It covers every operation of the
+relations, documents, BPMN, drafts and diagram images. The package holds the `caplo` command and an
+[SDK for JavaScript and TypeScript](#sdk-for-javascript-and-typescript). Both cover every operation of the
 [public REST API](https://docs.caplo.ai/docs/integrations/public-rest-api).
 
 Publishing a draft, drawing diagrams, reports and pages are not part of that API. Those happen in
@@ -20,7 +21,7 @@ Caplo, or through its [MCP server](https://docs.caplo.ai/docs/mcp-connections).
     - [Reading everything, or only what changed](#reading-everything-or-only-what-changed)
     - [Documents and BPMN](#documents-and-bpmn)
 - [In scripts](#in-scripts)
-- [From JavaScript or TypeScript](#from-javascript-or-typescript)
+- [SDK for JavaScript and TypeScript](#sdk-for-javascript-and-typescript)
 - [Development](#development)
 - [License](#license)
 
@@ -154,7 +155,7 @@ What a key may not see, such as someone's personal draft, is reported as not fou
       CAPLO_AI_API_KEY: ${{ secrets.CAPLO_AI_API_KEY }}
 ```
 
-## From JavaScript or TypeScript
+## SDK for JavaScript and TypeScript
 
 For a sync script that does more than a pipeline of commands, import the client. It has a typed method for every
 operation of the API, and waits for the rate limit as the commands do.
